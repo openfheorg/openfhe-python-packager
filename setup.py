@@ -1,7 +1,15 @@
 import os
 import subprocess
 import sys
-from setuptools import setup, find_packages
+from setuptools import Distribution, find_packages, setup
+
+
+class BinaryDistribution(Distribution):
+    """Mark the prebuilt OpenFHE extension as platform-specific."""
+
+    def has_ext_modules(self):
+        return True
+
 
 def get_ci_vars(filepath):
     ci_vars = {}
@@ -49,6 +57,7 @@ get_long_descr = (
 version=subprocess.run(get_version, shell=True, capture_output=True, text=True).stdout.strip()
 long_description=subprocess.run(get_long_descr, shell=True, capture_output=True, text=True).stdout.strip()
 setup(
+    distclass=BinaryDistribution,
     name='openfhe',
     version=version,
     description='Python wrapper for OpenFHE C++ library.',

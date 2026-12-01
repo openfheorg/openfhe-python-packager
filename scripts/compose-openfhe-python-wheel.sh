@@ -63,18 +63,10 @@ chmod 644 ${WHEEL_ROOT}/openfhe/build-config.txt
 ############################################################################
 ### Adding all necessary libraries
 ############################################################################
-echo "Adding OpenMP library ..."
-if [ "$OS_TYPE" = "Linux" ]; then
-    CXX_COMPILER=$(get_compiler_version "g++")
-    libomp_path=$(${CXX_COMPILER} -print-file-name=libgomp.so)
-    # Check if the returned string is a path (i.e., not just "libgomp.so")
-    if [ "${libomp_path}" != "libgomp.so" ]; then
-        echo "libgomp for ${CXX_COMPILER} found at: ${libomp_path}"
-    else
-        echo "ERROR: libgomp not found for ${CXX_COMPILER}."
-        exit 1
-    fi
-elif [ "$OS_TYPE" = "Darwin" ]; then
+# On Linux the OpenMP runtime is not copied here: "auditwheel repair" below adds the
+# one the OpenFHE libraries are linked against and patches them to load that copy.
+if [ "$OS_TYPE" = "Darwin" ]; then
+    echo "Adding OpenMP library ..."
     CXX_COMPILER=$(get_compiler_version "clang++")
     libomp_path=$(brew --prefix libomp)/lib/libomp.dylib
     # Check if the returned string is a path (i.e., not just "libomp.dylib")
@@ -84,16 +76,46 @@ elif [ "$OS_TYPE" = "Darwin" ]; then
         echo "ERROR: libomp not found for ${CXX_COMPILER}."
         exit 1
     fi
+    cp ${libomp_path} ${WHEEL_ROOT}/openfhe/lib
+    separator
 fi
-cp ${libomp_path} ${WHEEL_ROOT}/openfhe/lib
-separator
 
 cd ${ROOT}
+# Wheels left from a previous build are kept, but moved out of the way: the output
+# directory must contain only the wheel built by this run.
+DIST_DIR="${BUILD_DIR}/dist"
+if [ -d "${DIST_DIR}" ] && [ -n "$(ls -A "${DIST_DIR}")" ]; then
+    OLD_DIST_DIR="${DIST_DIR}_$(date +%Y%m%d_%H%M%S)"
+    mv "${DIST_DIR}" "${OLD_DIST_DIR}" || abort "unable to rename ${DIST_DIR}"
+    echo "WARNING: ${DIST_DIR} was not empty; its previous content is now in ${OLD_DIST_DIR}"
+    separator
+fi
+
 # --no-deps: build only the openfhe wheel. Without it pip also downloads a wheel for
 # every declared dependency into the output directory, which consumers that expect a
 # single wheel there (the openfhe-python docs builder) reject. The dependencies stay
 # recorded in the wheel's metadata and are resolved at install time.
-"${PYTHON_EXE}" -m pip wheel . --use-pep517 --no-deps -w ${BUILD_DIR}/dist
+if [ "$OS_TYPE" = "Linux" ]; then
+    # build an intermediate wheel and let auditwheel produce the final one: it bundles
+    # the external libraries the binaries need and sets the manylinux platform tag
+    DIST_TEMP_DIR="${BUILD_DIR}/dist_temp"
+    rm -rf "${DIST_TEMP_DIR}"
+    "${PYTHON_EXE}" -m pip wheel . --use-pep517 --no-deps -w "${DIST_TEMP_DIR}" || abort "wheel build failed"
+    "${PYTHON_EXE}" -m auditwheel repair "${DIST_TEMP_DIR}"/openfhe-*.whl -w "${DIST_DIR}" \
+        || abort "auditwheel repair failed"
+else
+    "${PYTHON_EXE}" -m pip wheel . --use-pep517 --no-deps -w "${DIST_DIR}" || abort "wheel build failed"
+fi
+
+set -- ${BUILD_DIR}/dist/openfhe-*.whl
+if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+    abort "expected exactly one openfhe wheel in ${BUILD_DIR}/dist"
+fi
+case "$(basename "$1")" in
+    *-none-any.whl)
+        abort "native OpenFHE wheel was incorrectly tagged as platform-independent"
+        ;;
+esac
 
 separator
 # Install the wheel into a clean virtual environment and import it. This catches
