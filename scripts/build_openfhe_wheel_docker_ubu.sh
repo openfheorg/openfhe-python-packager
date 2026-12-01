@@ -34,6 +34,7 @@ docker build                                                     \
     --build-arg ADDL_CMAKE_FLAGS_ARG="${ADDL_CMAKE_FLAGS}"       \
     --build-arg PARALELLISM_ARG="${PARALELLISM}"                 \
     --build-arg PYTHON_VERSION_ARG="${PYTHON_VERSION}"           \
+    --build-arg CXX_COMPILER_ARG="${CXX_COMPILER}"               \
     --build-arg PACKAGER_BRANCH_ARG="${PACKAGER_BRANCH:-HEAD}"   \
     . --progress=plain || abort "${CONTAINER_NAME} failed"
 

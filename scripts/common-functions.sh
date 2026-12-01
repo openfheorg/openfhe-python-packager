@@ -69,19 +69,17 @@ get_long_description()
   echo ${LONG_DESCRIPTION}
 }
 
-get_compiler_version()
+# ATTN: get_c_compiler MUST NOT print anything else, but the C compiler !!!
+# Returns the C compiler that goes with the given C++ compiler (g++ -> gcc, clang++ -> clang).
+# A version suffix and a directory are kept: /usr/bin/clang++-18 -> /usr/bin/clang-18
+get_c_compiler()
 {
-  COMPILER="$1"
-  # get major compiler version
-  compiler_version=$("$COMPILER" --version | head -n1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)
-
-  if [ -z "$compiler_version" ]; then
-      echo "ERROR: Could not determine version for compiler '$COMPILER'" >&2
-      exit 1
-  fi
-
-  major_version=$(echo "$compiler_version" | cut -d. -f1)
-  echo "${COMPILER}-${major_version}"
+  CXX="$1"
+  case "$(basename "$CXX")" in
+    clang++*) echo "$CXX" | sed 's|clang++\([^/]*\)$|clang\1|' ;;
+    g++*)     echo "$CXX" | sed 's|g++\([^/]*\)$|gcc\1|' ;;
+    *)        return 1 ;;
+  esac
 }
 
 # ATTN: get_cmake_default_args MUST NOT print anything else, but ${CMAKE_DEFAULT_ARGS} !!!

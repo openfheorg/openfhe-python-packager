@@ -63,22 +63,9 @@ chmod 644 ${WHEEL_ROOT}/openfhe/build-config.txt
 ############################################################################
 ### Adding all necessary libraries
 ############################################################################
-# On Linux the OpenMP runtime is not copied here: "auditwheel repair" below adds the
-# one the OpenFHE libraries are linked against and patches them to load that copy.
-if [ "$OS_TYPE" = "Darwin" ]; then
-    echo "Adding OpenMP library ..."
-    CXX_COMPILER=$(get_compiler_version "clang++")
-    libomp_path=$(brew --prefix libomp)/lib/libomp.dylib
-    # Check if the returned string is a path (i.e., not just "libomp.dylib")
-    if [ "${libomp_path}" != "/lib/libomp.dylib" ]; then
-        echo "libomp for ${CXX_COMPILER} found at: ${libomp_path}"
-    else
-        echo "ERROR: libomp not found for ${CXX_COMPILER}."
-        exit 1
-    fi
-    cp ${libomp_path} ${WHEEL_ROOT}/openfhe/lib
-    separator
-fi
+# The OpenMP runtime is not copied here: the repair step below (auditwheel on Linux,
+# delocate on macOS) adds the one the OpenFHE libraries are linked against and patches
+# them to load that copy.
 
 cd ${ROOT}
 # Wheels left from a previous build are kept, but moved out of the way: the output
@@ -95,16 +82,20 @@ fi
 # every declared dependency into the output directory, which consumers that expect a
 # single wheel there (the openfhe-python docs builder) reject. The dependencies stay
 # recorded in the wheel's metadata and are resolved at install time.
+#
+# Build an intermediate wheel and let the repair tool produce the final one: it bundles
+# the external libraries the binaries need and sets the platform tag.
+DIST_TEMP_DIR="${BUILD_DIR}/dist_temp"
+rm -rf "${DIST_TEMP_DIR}"
+"${PYTHON_EXE}" -m pip wheel . --use-pep517 --no-deps -w "${DIST_TEMP_DIR}" || abort "wheel build failed"
 if [ "$OS_TYPE" = "Linux" ]; then
-    # build an intermediate wheel and let auditwheel produce the final one: it bundles
-    # the external libraries the binaries need and sets the manylinux platform tag
-    DIST_TEMP_DIR="${BUILD_DIR}/dist_temp"
-    rm -rf "${DIST_TEMP_DIR}"
-    "${PYTHON_EXE}" -m pip wheel . --use-pep517 --no-deps -w "${DIST_TEMP_DIR}" || abort "wheel build failed"
     "${PYTHON_EXE}" -m auditwheel repair "${DIST_TEMP_DIR}"/openfhe-*.whl -w "${DIST_DIR}" \
         || abort "auditwheel repair failed"
+elif [ "$OS_TYPE" = "Darwin" ]; then
+    "${PYTHON_EXE}" -m delocate.cmd.delocate_wheel -v "${DIST_TEMP_DIR}"/openfhe-*.whl -w "${DIST_DIR}" \
+        || abort "delocate-wheel failed"
 else
-    "${PYTHON_EXE}" -m pip wheel . --use-pep517 --no-deps -w "${DIST_DIR}" || abort "wheel build failed"
+    abort "unsupported operating system: ${OS_TYPE}"
 fi
 
 set -- ${BUILD_DIR}/dist/openfhe-*.whl

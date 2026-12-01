@@ -36,7 +36,13 @@ if [ ! -d ${VENV_DIR} ]; then
     python3 -m pip install "pybind11[global]"
     # pip install pybind11-stubgen
     python3 -m pip install --upgrade pip setuptools wheel build
-    python3 -m pip install patchelf auditwheel twine
+    python3 -m pip install twine
+    # tools that bundle the external libraries (e.g. the OpenMP runtime) into the wheel
+    if [ "$(uname)" = "Darwin" ]; then
+        python3 -m pip install delocate
+    else
+        python3 -m pip install patchelf auditwheel
+    fi
 else
     # source ${VENV_DIR}/bin/activate
     . ${VENV_DIR}/bin/activate

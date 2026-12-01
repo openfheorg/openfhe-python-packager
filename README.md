@@ -12,6 +12,17 @@
 
 The build environment is recreated automatically when its Python major/minor version does not match the selected interpreter.
 
+### Compiler
+
+`CXX_COMPILER` in [ci-vars.sh](https://github.com/openfheorg/openfhe-python-packager/blob/main/ci-vars.sh) selects the compiler for both OpenFHE and openfhe-python:
+
+- Set it to `g++` or `clang++`, optionally with a version (`g++-14`, `clang++-18`). The matching C compiler (`gcc` or `clang`) is used with it.
+- Leave it empty to use the machine's default compiler.
+
+The wheel bundles the OpenMP runtime the libraries were linked against: `libgomp` for g++ and `libomp` for clang++. Docker builds install the selected compiler; for a local build it must already be installed, and clang++ also needs the LLVM OpenMP package (`libomp-dev`, or `libomp-<version>-dev` for a versioned clang++).
+
+The compiler is fixed when a build directory is first configured, so remove `./build` before building with a different one.
+
 ### Docker build
 
 1. Edit [ci-vars.sh](https://github.com/openfheorg/openfhe-python-packager/blob/main/ci-vars.sh) to update repo tags or build settings as needed. These changes will be picked up automatically by the build script.

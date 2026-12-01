@@ -7,7 +7,30 @@ ROOT=$(pwd)
 BUILD_DIR=${ROOT}/build
 echo "${0}: BUILD_DIR - ${BUILD_DIR}"
 CMAKE_DEFAULT_ARGS=$(get_cmake_default_args ${BUILD_DIR})
+
+# Both OpenFHE and openfhe-python are built with the compiler selected in ci-vars.sh.
+CXX_COMPILER_PATH=
+if [ -n "${CXX_COMPILER:-}" ]; then
+    C_COMPILER=$(get_c_compiler "${CXX_COMPILER}") \
+        || abort "CXX_COMPILER must be g++ or clang++ (optionally with a version), not '${CXX_COMPILER}'"
+    CXX_COMPILER_PATH=$(command -v "${CXX_COMPILER}") || abort "${CXX_COMPILER} not found"
+    C_COMPILER_PATH=$(command -v "${C_COMPILER}") || abort "${C_COMPILER} not found"
+    CMAKE_DEFAULT_ARGS=${CMAKE_DEFAULT_ARGS}" -DCMAKE_CXX_COMPILER=${CXX_COMPILER_PATH} -DCMAKE_C_COMPILER=${C_COMPILER_PATH}"
+fi
+# ADDL_CMAKE_FLAGS go last, so they take precedence
 CMAKE_DEFAULT_ARGS=${CMAKE_DEFAULT_ARGS}" ${ADDL_CMAKE_FLAGS}"
+
+# cmake is run only once per build directory, so a directory configured earlier keeps
+# its compiler. Abort instead of silently building with a different one.
+check_configured_compiler()
+{
+  CACHE_FILE="${1}/build/CMakeCache.txt"
+  [ -n "${CXX_COMPILER_PATH}" ] && [ -f "${CACHE_FILE}" ] || return 0
+  CONFIGURED_COMPILER=$(sed -n 's/^CMAKE_CXX_COMPILER:[A-Z]*=//p' "${CACHE_FILE}")
+  if [ "${CONFIGURED_COMPILER}" != "${CXX_COMPILER_PATH}" ]; then
+      abort "${1} is configured with ${CONFIGURED_COMPILER}; remove ${BUILD_DIR} to build with ${CXX_COMPILER_PATH}"
+  fi
+}
 
 if [ "$(uname)" = "Darwin" ]; then
     CMAKE_DEFAULT_ARGS=${CMAKE_DEFAULT_ARGS}" -DCMAKE_CROSSCOMPILING=1 -DRUN_HAVE_STD_REGEX=0 -DRUN_HAVE_POSIX_REGEX=0"
@@ -24,6 +47,7 @@ OPENFHE_CMAKE_ARGS=${OPENFHE_CMAKE_ARGS}" -DBUILD_BENCHMARKS=OFF -DBUILD_UNITTES
 # OPENFHE_CMAKE_ARGS=${OPENFHE_CMAKE_ARGS}" -DWITH_OPENMP=OFF"
 
 clone ${OPENFHE_REPO} ${OPENFHE_DIR}
+check_configured_compiler ${OPENFHE_DIR}
 build_install_tag_with_args ${OPENFHE_DIR} ${OPENFHE_TAG} "${OPENFHE_CMAKE_ARGS}" ${PARALELLISM}
 
 ### build openfhe-python
@@ -37,6 +61,7 @@ PYTHON_PATH=$(command -v "${PYTHON_EXE}") || abort "${PYTHON_EXE} not found"
 OPENFHE_PYTHON_CMAKE_ARGS="${CMAKE_DEFAULT_ARGS} -DPYTHON_EXECUTABLE_PATH=${PYTHON_PATH}"
 
 clone ${OPENFHE_PYTHON_REPO} ${OPENFHE_PYTHON_DIR}
+check_configured_compiler ${OPENFHE_PYTHON_DIR}
 build_install_tag_with_args ${OPENFHE_PYTHON_DIR} ${OPENFHE_PYTHON_TAG} "${OPENFHE_PYTHON_CMAKE_ARGS}" ${PARALELLISM}
 
 separator

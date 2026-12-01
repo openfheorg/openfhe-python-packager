@@ -3,6 +3,15 @@ OS_RELEASE=24.04
 # CPython version the wheel is built with. Leave empty (or remove this setting) to use the default python3 on the machine.
 # A specified version is installed from the deadsnakes PPA on Ubuntu.
 PYTHON_VERSION=3.13
+# C++ compiler the wheel is built with: g++ or clang++, optionally with a version (g++-14, clang++-18).
+# The matching C compiler (gcc or clang) and OpenMP runtime (libgomp or libomp) are used with it.
+# Leave empty to use the default compiler on the machine.
+# Examples:
+# CXX_COMPILER=g++          (the default g++; the C compiler is gcc)
+# CXX_COMPILER=g++-14       (the C compiler is gcc-14)
+# CXX_COMPILER=clang++      (the default clang++; the C compiler is clang)
+# CXX_COMPILER=clang++-18   (the C compiler is clang-18)
+CXX_COMPILER=
 OPENFHE_TAG=v1.6.1
 OPENFHE_PYTHON_TAG=v1.6.1.0
 # subsequent release number for the given OPENFHE_TAG.
@@ -18,8 +27,9 @@ WHEEL_MINOR_VERSION=0
 WHEEL_TEST_VERSION=
 
 # Additional arguments to cmake.
-# Be careful with this option as it is supposed to be used to pass compiler flags for manual workflow only. Example:
-# ADDL_CMAKE_FLAGS="-DCMAKE_CXX_COMPILER=/usr/bin/g++-14 -DCMAKE_C_COMPILER=/usr/bin/gcc-14"
+# Be careful with this option as it is supposed to be used to pass cmake flags for manual workflow only. Example:
+# ADDL_CMAKE_FLAGS="-DCMAKE_BUILD_TYPE=Release"
+# To select the compiler use CXX_COMPILER above.
 ADDL_CMAKE_FLAGS=
 
 # PARALELLISM is used to expedite the build process in ./scripts/common-functions.sh

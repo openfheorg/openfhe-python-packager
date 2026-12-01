@@ -12,6 +12,7 @@ ARG WHEEL_TEST_VERSION_ARG
 ARG ADDL_CMAKE_FLAGS_ARG
 ARG PARALELLISM_ARG
 ARG PYTHON_VERSION_ARG
+ARG CXX_COMPILER_ARG
 
 # Update package lists and install essential utilities (optional)
 RUN apt-get update && apt-get install -y \
@@ -22,6 +23,16 @@ RUN apt-get update && apt-get install -y \
         build-essential \
         cmake \
         && rm -rf /var/lib/apt/lists/*
+# Install the compiler selected in ci-vars.sh unless it is the default g++, which comes with
+# build-essential. clang++ also needs the LLVM OpenMP runtime: clang++-18 -> clang-18, libomp-18-dev
+RUN case "${CXX_COMPILER_ARG}" in \
+        clang++*) \
+            COMPILER_SUFFIX="${CXX_COMPILER_ARG#clang++}" && \
+            apt-get update && apt-get install -y "clang${COMPILER_SUFFIX}" "libomp${COMPILER_SUFFIX}-dev" ;; \
+        g++-*) \
+            apt-get update && apt-get install -y "${CXX_COMPILER_ARG}" ;; \
+    esac \
+    && rm -rf /var/lib/apt/lists/*
 # Use the version from ci-vars.sh when set; otherwise use Ubuntu's default Python.
 RUN if [ -n "${PYTHON_VERSION_ARG}" ]; then \
         apt-get update && apt-get install -y software-properties-common && \
@@ -66,7 +77,8 @@ RUN sed -i "s|^OPENFHE_TAG=.*|OPENFHE_TAG=${OPENFHE_TAG_ARG}|" /root/openfhe-pyt
     sed -i "s|^WHEEL_TEST_VERSION=.*|WHEEL_TEST_VERSION=${WHEEL_TEST_VERSION_ARG}|" /root/openfhe-python-packager/ci-vars.sh && \
     sed -i "s|^ADDL_CMAKE_FLAGS=.*|ADDL_CMAKE_FLAGS=\"${ADDL_CMAKE_FLAGS_ARG}\"|" /root/openfhe-python-packager/ci-vars.sh && \
     sed -i "s|^PARALELLISM=.*|PARALELLISM=${PARALELLISM_ARG}|" /root/openfhe-python-packager/ci-vars.sh && \
-    sed -i "s|^PYTHON_VERSION=.*|PYTHON_VERSION=${PYTHON_VERSION_ARG}|" /root/openfhe-python-packager/ci-vars.sh
+    sed -i "s|^PYTHON_VERSION=.*|PYTHON_VERSION=${PYTHON_VERSION_ARG}|" /root/openfhe-python-packager/ci-vars.sh && \
+    sed -i "s|^CXX_COMPILER=.*|CXX_COMPILER=${CXX_COMPILER_ARG}|" /root/openfhe-python-packager/ci-vars.sh
 
 # build the wheel
 RUN /root/openfhe-python-packager/build_openfhe_wheel.sh
