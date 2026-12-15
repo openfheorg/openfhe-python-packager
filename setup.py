@@ -44,18 +44,23 @@ def get_install_requires():
         return [line.split('#', 1)[0].strip() for line in f
                 if line.split('#', 1)[0].strip()]
 ###
-get_version = (
-    'bash -c "source ./scripts/common-functions.sh && get_wheel_version \\"{}\\" \\"{}\\" \\"{}\\" \\"{}\\""'
-).format(ci_vars["OS_RELEASE"], ci_vars["OPENFHE_TAG"], ci_vars["WHEEL_MINOR_VERSION"], ci_vars["WHEEL_TEST_VERSION"])
-
-get_long_descr = (
-    'bash -c "source ./scripts/common-functions.sh && get_long_description \\"{}\\" \\"{}\\""'
-).format(ci_vars["OS_NAME"], ci_vars["OS_RELEASE"])
+def call_common_function(name, *args):
+    """Return the output of a function from scripts/common-functions.sh."""
+    root = os.path.dirname(os.path.abspath(__file__))
+    result = subprocess.run(
+        ["sh", "-c", '. ./scripts/common-functions.sh && "$@"', "sh", name, *args],
+        cwd=root, capture_output=True, text=True)
+    output = result.stdout.strip()
+    if result.returncode != 0 or not output:
+        raise RuntimeError(f"{name} failed: {result.stderr.strip()}")
+    return output
 
 ###################################################################################
 
-version=subprocess.run(get_version, shell=True, capture_output=True, text=True).stdout.strip()
-long_description=subprocess.run(get_long_descr, shell=True, capture_output=True, text=True).stdout.strip()
+# WHEEL_TEST_VERSION is optional: it is set only for test/dev wheels
+version = call_common_function("get_wheel_version", ci_vars["OS_RELEASE"], ci_vars["OPENFHE_TAG"],
+                               ci_vars["WHEEL_MINOR_VERSION"], ci_vars.get("WHEEL_TEST_VERSION", ""))
+long_description = call_common_function("get_long_description", ci_vars["OS_NAME"], ci_vars["OS_RELEASE"])
 setup(
     distclass=BinaryDistribution,
     name='openfhe',

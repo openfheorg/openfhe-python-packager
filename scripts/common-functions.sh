@@ -96,6 +96,26 @@ get_cmake_default_args()
   echo "${CMAKE_DEFAULT_ARGS}"
 }
 
+# Moves a branch that is checked out to its latest commit: a repo that was cloned earlier
+# would otherwise be built without the commits added to the branch since then. Nothing is
+# fetched for a tag, so a build of released tags works offline.
+update_branch()
+{
+  DIR=${1}
+  TAG=${2}
+
+  git rev-parse --verify --quiet "refs/tags/${TAG}" >/dev/null && return 0
+  if ! git fetch --quiet origin; then
+    echo "WARNING: unable to fetch $DIR; building the commit that is checked out"
+    return 0
+  fi
+  if [ "$(git symbolic-ref --quiet --short HEAD)" = "${TAG}" ] \
+     && git rev-parse --verify --quiet "refs/remotes/origin/${TAG}" >/dev/null; then
+    git merge --quiet --ff-only "origin/${TAG}" \
+        || abort "unable to move $DIR to the latest commit of $TAG; remove it to build $TAG"
+  fi
+}
+
 build_install_tag_with_args()
 {
   DIR=${1}
@@ -110,6 +130,7 @@ build_install_tag_with_args()
       echo "checkout $DIR tag $TAG"
       separator
       git checkout $TAG || abort "unable to checkout $DIR tag $TAG"
+      update_branch $DIR $TAG
 
       mkdir build || abort "unable to create build dir in $DIR"
       cd build || abort "unable to cd into build dir in $DIR"
@@ -122,6 +143,7 @@ build_install_tag_with_args()
         fi
       cd ..
     else
+      update_branch $DIR $TAG
       # the tag is checked out only when the build directory is created
       [ "$(git rev-parse HEAD)" = "$(git rev-parse --verify --quiet "${TAG}^{commit}")" ] \
           || abort "$DIR is not at $TAG; remove it to build $TAG"

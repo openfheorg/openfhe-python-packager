@@ -52,10 +52,13 @@ WORKDIR /root
 # clone openfhe-python-packager to /root. PACKAGER_BRANCH_ARG selects the packager
 # branch/tag the wheel is built with (default: the default branch); without it, local
 # packager changes would silently not apply to docker-built wheels.
+# PACKAGER_COMMIT_ARG is the commit that branch is at: docker would otherwise reuse this
+# layer after new commits were added to the branch.
 ARG PACKAGER_BRANCH_ARG=HEAD
+ARG PACKAGER_COMMIT_ARG
 RUN git clone https://github.com/openfheorg/openfhe-python-packager.git \
     && cd openfhe-python-packager \
-    && git checkout "${PACKAGER_BRANCH_ARG}"
+    && git checkout "${PACKAGER_COMMIT_ARG:-${PACKAGER_BRANCH_ARG}}"
 
 # Set the default command to run when the container starts
 ### CMD ["/bin/bash"]
@@ -80,6 +83,9 @@ RUN sed -i "s|^OPENFHE_TAG=.*|OPENFHE_TAG=${OPENFHE_TAG_ARG}|" /root/openfhe-pyt
     sed -i "s|^PYTHON_VERSION=.*|PYTHON_VERSION=${PYTHON_VERSION_ARG}|" /root/openfhe-python-packager/ci-vars.sh && \
     sed -i "s|^CXX_COMPILER=.*|CXX_COMPILER=${CXX_COMPILER_ARG}|" /root/openfhe-python-packager/ci-vars.sh
 
-# build the wheel
-RUN /root/openfhe-python-packager/build_openfhe_wheel.sh
+# build the wheel. SOURCES_COMMITS_ARG holds the commits OPENFHE_TAG and OPENFHE_PYTHON_TAG
+# are at: docker would otherwise reuse this layer after a branch got new commits.
+ARG SOURCES_COMMITS_ARG
+RUN echo "Building the wheel from: ${SOURCES_COMMITS_ARG:-the tags in ci-vars.sh}" \
+    && /root/openfhe-python-packager/build_openfhe_wheel.sh
 

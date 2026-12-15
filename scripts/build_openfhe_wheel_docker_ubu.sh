@@ -19,6 +19,18 @@ OS_RELEASE="$1"
 LOCAL_DIR="./wheel_${OS_NAME}_${OS_RELEASE}"
 rm -rf "${LOCAL_DIR}"
 
+# Docker reuses a layer for as long as its arguments do not change, and a branch name does
+# not change when the branch gets new commits. Resolve the branches to commits, so that
+# the layers that clone the packager and build the wheel are rebuilt when they move.
+# ATTN: get_remote_commit MUST NOT print anything else, but the commit !!!
+get_remote_commit()
+{
+  git ls-remote "${1}" "${2}" 2>/dev/null | head -n 1 | cut -f 1
+}
+PACKAGER_COMMIT=$(get_remote_commit https://github.com/openfheorg/openfhe-python-packager.git "${PACKAGER_BRANCH:-HEAD}")
+SOURCES_COMMITS="$(get_remote_commit https://github.com/openfheorg/openfhe-development.git "${OPENFHE_TAG}")"
+SOURCES_COMMITS="${SOURCES_COMMITS} $(get_remote_commit https://github.com/openfheorg/openfhe-python.git "${OPENFHE_PYTHON_TAG}")"
+
 # build the docker and the wheel in that docker
 CONTAINER_NAME="openfhe-build:${OS_NAME}_${OS_RELEASE}"
 DOCKER_FILE="openfhe-build-${OS_NAME}-${OS_RELEASE}.Dockerfile"
@@ -37,6 +49,8 @@ docker build                                                     \
     --build-arg PYTHON_VERSION_ARG="${PYTHON_VERSION}"           \
     --build-arg CXX_COMPILER_ARG="${CXX_COMPILER}"               \
     --build-arg PACKAGER_BRANCH_ARG="${PACKAGER_BRANCH:-HEAD}"   \
+    --build-arg PACKAGER_COMMIT_ARG="${PACKAGER_COMMIT}"         \
+    --build-arg SOURCES_COMMITS_ARG="${SOURCES_COMMITS}"         \
     . --progress=plain || abort "${CONTAINER_NAME} failed"
 
 # copy the wheel to the local machine
