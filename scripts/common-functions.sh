@@ -121,6 +121,10 @@ build_install_tag_with_args()
             cmake .. || abort "cmake#2 of $DIR failed"
         fi
       cd ..
+    else
+      # the tag is checked out only when the build directory is created
+      [ "$(git rev-parse HEAD)" = "$(git rev-parse --verify --quiet "${TAG}^{commit}")" ] \
+          || abort "$DIR is not at $TAG; remove it to build $TAG"
     fi
     cd build || abort "unable to cd into build dir in $DIR"
       separator

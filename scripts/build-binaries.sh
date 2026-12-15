@@ -60,8 +60,33 @@ fi
 PYTHON_PATH=$(command -v "${PYTHON_EXE}") || abort "${PYTHON_EXE} not found"
 OPENFHE_PYTHON_CMAKE_ARGS="${CMAKE_DEFAULT_ARGS} -DPYTHON_EXECUTABLE_PATH=${PYTHON_PATH}"
 
+# cmake is run only once per build directory, so openfhe-python stays configured for the
+# Python it was first built with. When the Python changes, remove its build directory to
+# have it configured again, and remove the modules installed for any other Python: all
+# of them would be added to the wheel. OpenFHE itself does not depend on Python and is
+# not rebuilt.
+check_configured_python()
+{
+  # the module's file name suffix identifies the Python: .cpython-313-x86_64-linux-gnu.so
+  MODULE_SUFFIX=$("${PYTHON_PATH}" -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))') \
+      || abort "unable to get the module suffix from ${PYTHON_PATH}"
+  STAMP_FILE="${BUILD_DIR}/openfhe-python.python"
+  if [ -d "${1}/build" ] && [ "$(cat "${STAMP_FILE}" 2>/dev/null)" != "${MODULE_SUFFIX}" ]; then
+      echo "Removing ${1}/build: it is not configured for ${PYTHON_PATH}"
+      rm -rf "${1}/build" || abort "unable to remove ${1}/build"
+  fi
+  INSTALL_PATH=$(get_install_path ${BUILD_DIR})
+  for MODULE in "${INSTALL_PATH}"/openfhe.*.so; do
+      [ -e "${MODULE}" ] && [ "${MODULE}" != "${INSTALL_PATH}/openfhe${MODULE_SUFFIX}" ] || continue
+      echo "Removing ${MODULE}: it was built for a different Python"
+      rm -f "${MODULE}" || abort "unable to remove ${MODULE}"
+  done
+  echo "${MODULE_SUFFIX}" > "${STAMP_FILE}" || abort "unable to write ${STAMP_FILE}"
+}
+
 clone ${OPENFHE_PYTHON_REPO} ${OPENFHE_PYTHON_DIR}
 check_configured_compiler ${OPENFHE_PYTHON_DIR}
+check_configured_python ${OPENFHE_PYTHON_DIR}
 build_install_tag_with_args ${OPENFHE_PYTHON_DIR} ${OPENFHE_PYTHON_TAG} "${OPENFHE_PYTHON_CMAKE_ARGS}" ${PARALELLISM}
 
 separator

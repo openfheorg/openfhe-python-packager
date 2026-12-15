@@ -1,6 +1,7 @@
 #!/bin/sh
 
 . ./ci-vars.sh
+. ./scripts/common-functions.sh
 
 # Usage:
 #   ./ubuntu.sh <OS_RELEASE>
@@ -51,6 +52,6 @@ docker cp "${TMP_CONT}:/root/openfhe-python-packager/build/dist" "${LOCAL_DIR}"
 docker rm "${TMP_CONT}" >/dev/null
 
 # change the owner (fix the ownership) of all files in the current directory from root to the local user
-chown -R "$SUDO_USER" "${LOCAL_DIR}"
+[ -z "${SUDO_USER:-}" ] || chown -R "$SUDO_USER" "${LOCAL_DIR}"
 
 echo "The wheel copied to: ${LOCAL_DIR}/dist"

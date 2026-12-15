@@ -76,7 +76,7 @@ RUN sed -i "s|^OPENFHE_TAG=.*|OPENFHE_TAG=${OPENFHE_TAG_ARG}|" /root/openfhe-pyt
     sed -i "s|^WHEEL_MINOR_VERSION=.*|WHEEL_MINOR_VERSION=${WHEEL_MINOR_VERSION_ARG}|" /root/openfhe-python-packager/ci-vars.sh && \
     sed -i "s|^WHEEL_TEST_VERSION=.*|WHEEL_TEST_VERSION=${WHEEL_TEST_VERSION_ARG}|" /root/openfhe-python-packager/ci-vars.sh && \
     sed -i "s|^ADDL_CMAKE_FLAGS=.*|ADDL_CMAKE_FLAGS=\"${ADDL_CMAKE_FLAGS_ARG}\"|" /root/openfhe-python-packager/ci-vars.sh && \
-    sed -i "s|^PARALELLISM=.*|PARALELLISM=${PARALELLISM_ARG}|" /root/openfhe-python-packager/ci-vars.sh && \
+    sed -i "s|^\\( *\\)PARALELLISM=.*|\\1PARALELLISM=${PARALELLISM_ARG}|" /root/openfhe-python-packager/ci-vars.sh && \
     sed -i "s|^PYTHON_VERSION=.*|PYTHON_VERSION=${PYTHON_VERSION_ARG}|" /root/openfhe-python-packager/ci-vars.sh && \
     sed -i "s|^CXX_COMPILER=.*|CXX_COMPILER=${CXX_COMPILER_ARG}|" /root/openfhe-python-packager/ci-vars.sh
 

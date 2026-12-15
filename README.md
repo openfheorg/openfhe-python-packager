@@ -5,12 +5,12 @@
 
 ### Python version
 
-`PYTHON_VERSION` in [ci-vars.sh](https://github.com/openfheorg/openfhe-python-packager/blob/main/ci-vars.sh) is the single setting that controls the wheel's Python version:
+`PYTHON_VERSION` in [ci-vars.sh](https://github.com/openfheorg/openfhe-python-packager/blob/main/ci-vars.sh) is the single setting that controls the wheel's Python version. It is empty by default:
 
-- Set it to the desired `<major>.<minor>` version to build with that interpreter. Ubuntu local and Docker builds install the matching interpreter, venv module, and development headers from the [deadsnakes PPA](https://launchpad.net/~deadsnakes/+archive/ubuntu/ppa). A local build requires root or `sudo` access if those packages are not installed; a Docker build installs them only inside the image.
-- Leave it empty or remove it to use the machine's default `python3`. Docker builds then use Ubuntu's default Python. For local builds, the default interpreter must have venv support and development headers available.
+- Empty (or removed): the wheel is built with the `python3` installed on the machine, so the wheel's Python version is the version of that interpreter. The build stops with an error if `python3` is not found; nothing is installed in this case. The interpreter must have venv support and development headers available (`python3-venv` and `python3-dev` on Ubuntu). Docker builds use Ubuntu's default Python.
+- Set to a `<major>.<minor>` version (e.g. `PYTHON_VERSION=3.13`): the wheel is built with that interpreter. Ubuntu local and Docker builds install the matching interpreter, venv module, and development headers from the [deadsnakes PPA](https://launchpad.net/~deadsnakes/+archive/ubuntu/ppa) if they are missing. A local build requires root or `sudo` access for that; a Docker build installs them only inside the image.
 
-The build environment is recreated automatically when its Python major/minor version does not match the selected interpreter.
+The build environment is recreated automatically when its Python major/minor version does not match the selected interpreter. openfhe-python is then configured and built again for the new interpreter; OpenFHE itself is not rebuilt, so `./build` does not have to be removed to switch the Python version.
 
 ### Compiler
 

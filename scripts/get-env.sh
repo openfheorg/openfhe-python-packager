@@ -3,7 +3,12 @@
 . ./ci-vars.sh
 
 if [ -z "${PYTHON_VERSION:-}" ]; then
+    # no version is selected: build with the python3 installed on the machine
     SYSTEM_PYTHON=python3
+    if ! command -v "${SYSTEM_PYTHON}" >/dev/null 2>&1; then
+        echo "ERROR: python3 not found. Install Python or set PYTHON_VERSION in ci-vars.sh." >&2
+        exit 1
+    fi
 else
     SYSTEM_PYTHON="/usr/bin/python${PYTHON_VERSION}"
     PYTHON_PACKAGES="python${PYTHON_VERSION} python${PYTHON_VERSION}-venv python${PYTHON_VERSION}-dev"
@@ -17,7 +22,12 @@ else
         ${SUDO} apt-get update
         ${SUDO} apt-get install -y ${PYTHON_PACKAGES}
     fi
+    if [ ! -x "${SYSTEM_PYTHON}" ]; then
+        echo "ERROR: ${SYSTEM_PYTHON} not found. Python ${PYTHON_VERSION} could not be installed." >&2
+        exit 1
+    fi
 fi
+echo "Building with $(${SYSTEM_PYTHON} --version) ($(command -v ${SYSTEM_PYTHON}))"
 
 # create and/or activate the virtual environment for the build
 VENV_DIR="./env_for_openfhe_wheel"
@@ -29,7 +39,11 @@ if [ -d ${VENV_DIR} ] && \
 fi
 
 if [ ! -d ${VENV_DIR} ]; then
-    ${SYSTEM_PYTHON} -m venv ${VENV_DIR}
+    if ! ${SYSTEM_PYTHON} -m venv ${VENV_DIR}; then
+        rm -rf ${VENV_DIR}
+        echo "ERROR: ${SYSTEM_PYTHON} is unable to create a virtual environment. Is its venv module installed?" >&2
+        exit 1
+    fi
     . ${VENV_DIR}/bin/activate
 
     # install all necessary packages

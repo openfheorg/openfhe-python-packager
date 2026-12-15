@@ -32,9 +32,9 @@ echo "WHEEL_VERSION      : " ${WHEEL_VERSION}
 separator
 
 # ASSEMBLE WHEEL ROOT FILESYSTEM
-cd ${BUILD_DIR} # should be redundant
+cd ${BUILD_DIR} || abort "unable to cd into ${BUILD_DIR}"
 WHEEL_ROOT="${BUILD_DIR}/wheel-root"
-rm -r ${WHEEL_ROOT}
+rm -rf ${WHEEL_ROOT}
 
 mkdir -p ${WHEEL_ROOT}
 mkdir -p ${WHEEL_ROOT}/openfhe
@@ -44,17 +44,19 @@ echo "OPENFHE_PYTHON module"
 INSTALL_PATH=$(get_install_path ${BUILD_DIR})
 echo "OPENFHE module"
 # add the python module to the wheel
-cp ${INSTALL_PATH}/*.so ${WHEEL_ROOT}/openfhe
+cp ${INSTALL_PATH}/*.so ${WHEEL_ROOT}/openfhe || abort "the python module is missing in ${INSTALL_PATH}"
 # add __init__.py to the wheel
-cp ${INSTALL_PATH}/__init__.py ${WHEEL_ROOT}/openfhe
+cp ${INSTALL_PATH}/__init__.py ${WHEEL_ROOT}/openfhe || abort "__init__.py is missing in ${INSTALL_PATH}"
 # files necessary for find_package()
 # cp -r ${INSTALL_PATH}/lib/OpenFHE/ ${WHEEL_ROOT}/openfhe/lib
 if [ "$OS_TYPE" = "Linux" ]; then
     # add libOPENFHE*.so to the wheel
-    cp ${INSTALL_PATH}/lib/*.so.1 ${WHEEL_ROOT}/openfhe/lib
+    cp ${INSTALL_PATH}/lib/*.so.1 ${WHEEL_ROOT}/openfhe/lib \
+        || abort "the OpenFHE libraries are missing in ${INSTALL_PATH}/lib"
 elif [ "$OS_TYPE" = "Darwin" ]; then
     # add libOPENFHE*.dylib to the wheel
-    cp ${INSTALL_PATH}/lib/*.1.dylib ${WHEEL_ROOT}/openfhe/lib
+    cp ${INSTALL_PATH}/lib/*.1.dylib ${WHEEL_ROOT}/openfhe/lib \
+        || abort "the OpenFHE libraries are missing in ${INSTALL_PATH}/lib"
 fi
 # add ci-vars.sh as build-config.txt to the wheel for reference
 cp ${ROOT}/ci-vars.sh ${WHEEL_ROOT}/openfhe/build-config.txt

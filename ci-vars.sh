@@ -1,8 +1,11 @@
 OS_NAME=Ubuntu
 OS_RELEASE=24.04
-# CPython version the wheel is built with. Leave empty (or remove this setting) to use the default python3 on the machine.
-# A specified version is installed from the deadsnakes PPA on Ubuntu.
-PYTHON_VERSION=3.13
+# CPython version the wheel is built with. Empty by default: the wheel is built with the python3
+# installed on the machine, and the build fails if there is none.
+# Set it to build with a specific version, which is installed from the deadsnakes PPA on Ubuntu
+# if it is missing. Example:
+# PYTHON_VERSION=3.13
+PYTHON_VERSION=
 # C++ compiler the wheel is built with: g++ or clang++, optionally with a version (g++-14, clang++-18).
 # The matching C compiler (gcc or clang) and OpenMP runtime (libgomp or libomp) are used with it.
 # Leave empty to use the default compiler on the machine.
