@@ -14,9 +14,10 @@ PYTHON_VERSION=
 # CXX_COMPILER=g++-14       (the C compiler is gcc-14)
 # CXX_COMPILER=clang++      (the default clang++; the C compiler is clang)
 # CXX_COMPILER=clang++-18   (the C compiler is clang-18)
+# ATTN: because of readthedocs.com CXX_COMPILER should not be set to a default value
 CXX_COMPILER=
-OPENFHE_TAG=v1.6.1
-OPENFHE_PYTHON_TAG=v1.6.1.0
+OPENFHE_TAG=v1.6.2
+OPENFHE_PYTHON_TAG=v1.6.2.0
 # subsequent release number for the given OPENFHE_TAG.
 WHEEL_MINOR_VERSION=0
 # Example of a wheel version based on the vars values in this file:

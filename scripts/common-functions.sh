@@ -116,6 +116,28 @@ update_branch()
   fi
 }
 
+# Moves the wheels from one directory to another. A wheel that is already there under the
+# same name is kept, but renamed to <name>_<timestamp>, so it no longer matches *.whl.
+# Wheels with other names are left alone.
+publish_wheels()
+{
+  SRC_DIR=${1}
+  DST_DIR=${2}
+
+  mkdir -p "${DST_DIR}" || abort "unable to create ${DST_DIR}"
+  for WHEEL in "${SRC_DIR}"/*.whl; do
+    [ -f "${WHEEL}" ] || abort "no wheel found in ${SRC_DIR}"
+    DST_WHEEL="${DST_DIR}/$(basename "${WHEEL}")"
+    if [ -e "${DST_WHEEL}" ]; then
+      OLD_WHEEL="${DST_WHEEL}_$(date +%Y%m%d_%H%M%S)"
+      mv "${DST_WHEEL}" "${OLD_WHEEL}" || abort "unable to rename ${DST_WHEEL}"
+      echo "WARNING: the previous ${DST_WHEEL} is now ${OLD_WHEEL}"
+    fi
+    mv "${WHEEL}" "${DST_WHEEL}" || abort "unable to move ${WHEEL} to ${DST_DIR}"
+    echo "The wheel is in ${DST_WHEEL}"
+  done
+}
+
 build_install_tag_with_args()
 {
   DIR=${1}

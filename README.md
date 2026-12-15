@@ -29,7 +29,7 @@ The compiler is fixed when a build directory is first configured, so remove `./b
 2. Run [build_openfhe_wheel_docker_ubu_24.sh](https://github.com/openfheorg/openfhe-python-packager/blob/main/build_openfhe_wheel_docker_ubu_24.sh) for Ubuntu 24.04 or use the corresponding script for your operating system (if available).  
    - The script builds a new Docker image and generates the wheel.
    - The packager is cloned from GitHub inside the image, so local changes that are not pushed are not used. Set `PACKAGER_BRANCH` to build with a packager branch other than the default one.
-   - Once the build is complete, the script will create a directory named `wheel_<os_name>` (e.g., `wheel_ubuntu_24.04` for Ubuntu 24.04) on your local machine and copy the generated wheel from the docker container to that directory.
+   - Once the build is complete, the script will create a directory named `wheel_<os_name>` (e.g., `wheel_ubuntu_24.04` for Ubuntu 24.04) on your local machine and copy the generated wheel from the docker container to its `dist` subdirectory. Wheels from earlier builds are handled as in the local build.
 
 ### Local build
 
@@ -42,4 +42,5 @@ The compiler is fixed when a build directory is first configured, so remove `./b
    - `OPENFHE_TAG` and `OPENFHE_PYTHON_TAG` can also be branches. A branch is moved to its latest commit on every build; to build a different tag or branch with an existing `./build`, remove the repo's directory in `./build` first.
    - Run [build_openfhe_wheel.sh](https://github.com/openfheorg/openfhe-python-packager/blob/main/build_openfhe_wheel.sh).
    - The built distribution package will be available in the `./build/dist` directory.
+   - `./build/dist` is updated only after a successful build. Wheels that are already there are kept; one with the same name as the new wheel is renamed to `<name>_<timestamp>`.
    - The resulting wheel includes an `openfhe/build-config.txt` file with all settings used from ci-vars.sh.

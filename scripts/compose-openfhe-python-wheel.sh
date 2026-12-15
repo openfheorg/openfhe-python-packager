@@ -70,15 +70,11 @@ chmod 644 ${WHEEL_ROOT}/openfhe/build-config.txt
 # them to load that copy.
 
 cd ${ROOT}
-# Wheels left from a previous build are kept, but moved out of the way: the output
-# directory must contain only the wheel built by this run.
+# The wheel is built and verified in a staging directory and moved to the output directory
+# only at the end, so a failed build leaves the output directory as it was.
 DIST_DIR="${BUILD_DIR}/dist"
-if [ -d "${DIST_DIR}" ] && [ -n "$(ls -A "${DIST_DIR}")" ]; then
-    OLD_DIST_DIR="${DIST_DIR}_$(date +%Y%m%d_%H%M%S)"
-    mv "${DIST_DIR}" "${OLD_DIST_DIR}" || abort "unable to rename ${DIST_DIR}"
-    echo "WARNING: ${DIST_DIR} was not empty; its previous content is now in ${OLD_DIST_DIR}"
-    separator
-fi
+DIST_NEW_DIR="${BUILD_DIR}/dist_new"
+rm -rf "${DIST_NEW_DIR}"
 
 # --no-deps: build only the openfhe wheel. Without it pip also downloads a wheel for
 # every declared dependency into the output directory, which consumers that expect a
@@ -91,20 +87,21 @@ DIST_TEMP_DIR="${BUILD_DIR}/dist_temp"
 rm -rf "${DIST_TEMP_DIR}"
 "${PYTHON_EXE}" -m pip wheel . --use-pep517 --no-deps -w "${DIST_TEMP_DIR}" || abort "wheel build failed"
 if [ "$OS_TYPE" = "Linux" ]; then
-    "${PYTHON_EXE}" -m auditwheel repair "${DIST_TEMP_DIR}"/openfhe-*.whl -w "${DIST_DIR}" \
+    "${PYTHON_EXE}" -m auditwheel repair "${DIST_TEMP_DIR}"/openfhe-*.whl -w "${DIST_NEW_DIR}" \
         || abort "auditwheel repair failed"
 elif [ "$OS_TYPE" = "Darwin" ]; then
-    "${PYTHON_EXE}" -m delocate.cmd.delocate_wheel -v "${DIST_TEMP_DIR}"/openfhe-*.whl -w "${DIST_DIR}" \
+    "${PYTHON_EXE}" -m delocate.cmd.delocate_wheel -v "${DIST_TEMP_DIR}"/openfhe-*.whl -w "${DIST_NEW_DIR}" \
         || abort "delocate-wheel failed"
 else
     abort "unsupported operating system: ${OS_TYPE}"
 fi
 
-set -- ${BUILD_DIR}/dist/openfhe-*.whl
+set -- "${DIST_NEW_DIR}"/openfhe-*.whl
 if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
-    abort "expected exactly one openfhe wheel in ${BUILD_DIR}/dist"
+    abort "expected exactly one openfhe wheel in ${DIST_NEW_DIR}"
 fi
-case "$(basename "$1")" in
+NEW_WHEEL="$1"
+case "$(basename "${NEW_WHEEL}")" in
     *-none-any.whl)
         abort "native OpenFHE wheel was incorrectly tagged as platform-independent"
         ;;
@@ -119,9 +116,13 @@ echo "Verifying the wheel in a clean virtual environment ..."
 VENV_DIR="${BUILD_DIR}/wheel-verify-venv"
 rm -rf "${VENV_DIR}"
 "${PYTHON_EXE}" -m venv "${VENV_DIR}"
-"${VENV_DIR}/bin/pip" install --quiet ${BUILD_DIR}/dist/openfhe-*.whl || abort "wheel install failed"
+"${VENV_DIR}/bin/pip" install --quiet "${NEW_WHEEL}" || abort "wheel install failed"
 "${VENV_DIR}/bin/python" -c "import openfhe; print('wheel verification OK: openfhe', openfhe.__version__)" \
     || abort "importing openfhe from the installed wheel failed"
+
+separator
+publish_wheels "${DIST_NEW_DIR}" "${DIST_DIR}"
+rmdir "${DIST_NEW_DIR}"
 
 echo
 echo "Done."
